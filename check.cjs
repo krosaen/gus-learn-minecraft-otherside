@@ -2,7 +2,7 @@ const assert=require('node:assert/strict')
 const elements={}
 function el(){return {style:{},classList:{add(){},remove(){}},append(){},replaceChildren(){},pause(){},play(){return Promise.resolve()},getContext(){return {fillRect(){}}}}}
 const document={createElement:el,getElementById:id=>elements[id]??=el(),querySelector:el,querySelectorAll:()=>[el(),el(),el()]}
-const window={AudioContext:class{resume(){} createOscillator(){return {frequency:{},connect:g=>g,start(){},stop(){}}}createGain(){return {connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}}}}}
+const window={AudioContext:class{resume(){} createOscillator(){return {frequency:{},connect:g=>g,start(){},stop(){}}}createGain(){return {disconnect(){},connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}}}}}
 function requestAnimationFrame(){}
 eval(require('fs').readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0]+`
 $('speed').value='.75';$('section').value='0'

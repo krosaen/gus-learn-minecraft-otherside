@@ -27,13 +27,18 @@ button:active{transform:translateY(1px)}nav button{flex:1;padding:12px 4px} [ari
 .line{position:absolute;width:100%;border-top:1px solid #ffffff20;color:#a9afcb;font:12px monospace;padding:3px}
 #tip{color:#d4d6ec;margin:10px 2px;font-size:15px}input{accent-color:var(--mint);width:100%;margin:0;height:22px}footer{color:#d4d6ec}label{margin-left:auto}#file{display:none}
 @media(max-width:650px){main{padding:8px}header{padding:14px}button,select,label{padding:6px;font-size:13px}#play{width:76px}#bar{font-size:12px}nav,.row,footer{gap:5px;margin:8px 0}.note{font-size:12px}small{font-size:10px}}
+#score{background:#fffaf0;color:#22283c;padding:6px;overflow:auto}
+#score svg{min-width:630px}
+#score .abcjs-note{cursor:pointer}
+#score .sounding{fill:#007c69;color:#007c69;filter:drop-shadow(0 0 4px #4deacb)}
+#score .sounding.abcjs-v1{fill:#ad4900;color:#ad4900;filter:drop-shadow(0 0 4px #ffbd76)}
 </style>
 <main>
 <header><canvas width="360" height="60"></canvas><small>♫ GUS’S PIANO ROOM</small><h1>Otherside</h1>Minecraft · Lena Raine</header>
 <nav><button>1 · Melody</button><button>2 · Add roots</button><button>3 · Moving bass</button></nav>
 <div class="row"><button id="play">▶ Play</button><button id="reset" aria-label="Restart">↺</button><button id="step">Step ›</button><button id="loop" aria-pressed="true">Loop</button>
-<select id="speed" aria-label="Playback speed"><option value=".5">50%</option><option selected value=".75">75%</option><option value="1">100%</option></select><span id="bar"></span></div>
-<div id="stage"><div id="roll"></div><div id="keys"></div></div>
+<select id="speed" aria-label="Playback speed"><option value=".5">50%</option><option selected value=".75">75%</option><option value="1">100%</option></select><button id="sheet" aria-pressed="false">Sheet music</button><span id="bar"></span></div>
+<div id="stage"><div id="score" hidden></div><div id="roll"></div><div id="keys"></div></div>
 <input type="range" id="seek" aria-label="Lesson position" min="0" max="31.99" step=".01" value="0">
 <div id="tip"></div>
 <footer><button id="guide" aria-pressed="true">Piano guide</button><button id="track" aria-pressed="false">Original track</button>
@@ -47,6 +52,7 @@ button:active{transform:translateY(1px)}nav button{flex:1;padding:12px 4px} [ari
 </aside>
 <audio preload="metadata"></audio>
 </main>
+<script src="./vendor/abcjs-basic-min.js"></script>
 <script>
 const $=id=>document.getElementById(id),ctx=document.querySelector('canvas').getContext('2d')
 function rect(c,x,y,w,h){ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h)}
@@ -67,13 +73,23 @@ const audio=document.querySelector('audio'),levels=[...document.querySelectorAll
 let ac,level=0,pos=0,playing=false,last=0,events=[],lines=[],next=0,ready=false,url
 const enabled=id=>$(id).ariaPressed==='true',toggle=id=>$(id).ariaPressed=String(!enabled(id))
 function unlock(){ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}
+let pianoBus
+function quietPiano(){
+ if(!pianoBus)return
+ const bus=pianoBus
+ pianoBus=null
+ bus.gain.setValueAtTime(1,ac.currentTime)
+ bus.gain.linearRampToValueAtTime(0,ac.currentTime+.03)
+ setTimeout(()=>bus.disconnect(),100)
+}
 function sound(m){
+ if(!pianoBus){pianoBus=ac.createGain();pianoBus.connect(ac.destination)}
  let t=ac.currentTime
  for(let h of [1,2,3]){
  let o=ac.createOscillator(),g=ac.createGain()
  o.frequency.value=440*2**((m-69)/12)*h
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15/h**2,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+1.45/h)
- o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.5)}
+ o.connect(g).connect(pianoBus);o.start(t);o.stop(t+1.5)}
 }
 const white=[],names='CDEFGAB'
 function box(parent,cls,x,w,label){
@@ -93,27 +109,79 @@ function lesson(l){
  for(let i=0;i<22;i++)lines.push(box('roll','line',0,16,i%4||i>15?'':1+i/4))
  function add(t,i,d,left=false){
  let b=box('roll','note'+(left?' left':''),i+.06,.88,white[i].name)
- b.style.height=d*100/10+'%'
+ b.style.height='max(14px, '+(d*10-1)+'%)'
  events.push({t,i,d,left,b})}
  for(let n=0;n<8;n++){
  let t=n*4
- add(t+1,11,.85);add(t+1.5,12,.85);add(t+2,13,1.7);add(t+3,12,1.5)
- if(l===2)add(t+.5,8,.85)
+ add(t+1,11,.5);add(t+1.5,12,.5);add(t+2,13,1);add(t+3,12,1)
+ if(l===2)add(t+.5,8,.5)
  if(l&&n%2===0){
  let root=[4,2,0,1][n/2]
  if(l===1)add(t,root,6,true)
- else [0,4,2,4].forEach((k,j)=>add(t+j*2,root+k,3,true))
+ else [0,4,2,4].forEach((k,j)=>add(t+j*2,root+k,2,true))
  }}
  events.sort((a,b)=>a.t-b.t)
  $('tip').textContent=['Right hand · Find middle C (C4). Play C–D–E–D with fingers 1–2–3–2 as the notes reach the line.','Right hand in mint · Hold each gold bass note for three beats. Play C, A, F, then G.','Add the low G pickup with your right thumb. Play root, fifth, third, fifth with your left hand.'][l]
+ if(enabled('sheet'))engrave()
  move(0)
+}
+function engrave(){
+ // One timing unit in the player equals two sixteenths.
+ let abc='X:1\nM:4/4\nL:1/16\n'+(level?'%%score { RH LH }\n':'')+'V:RH clef=treble\n'
+ if(level)abc+='V:LH clef=bass\n'
+ abc+='K:C\n'
+ const parts=[events.filter(e=>!e.left)]
+ if(level)parts.push(events.filter(e=>e.left))
+ parts.forEach((part,v)=>{
+  abc+=v?'[V:LH] ':'[V:RH] '
+  for(let bar=0;bar<4;bar++){
+   let at=bar*8
+   for(const e of part.filter(e=>Math.floor(e.t/8)===bar)){
+    if(e.t>at)abc+='z'+(e.t-at)*2
+    if(e.t%2===0)abc+=' '
+    const octave=Math.floor(white[e.i].m/12)-1
+    abc+=white[e.i].name+','.repeat(4-octave)+(e.d===.5?'':e.d*2)
+    at=e.t+e.d
+   }
+   if(at<(bar+1)*8)abc+=' z'+((bar+1)*8-at)*2
+   abc+=bar===3?' |]\n':' | '
+  }
+ })
+ ABCJS.renderAbc('score',abc,{responsive:'resize',staffwidth:960,add_classes:true,
+  paddingtop:12,paddingbottom:12,paddingleft:12,paddingright:12})
+ parts.forEach((part,v)=>{
+  $('score').querySelectorAll('.abcjs-note.abcjs-v'+v).forEach((node,i)=>{
+   const e=part[i]
+   e.glyph=node
+   const bounds=node.getBBox()
+   const target=document.createElementNS('http://www.w3.org/2000/svg','rect')
+   target.setAttribute('x',bounds.x+bounds.width/2-10)
+   target.setAttribute('y',bounds.y-5)
+   target.setAttribute('width',20)
+   target.setAttribute('height',bounds.height+10)
+   target.setAttribute('fill','transparent')
+   node.append(target)
+   node.onclick=()=>{unlock();pause();move(e.t)
+    for(const note of events)if(note.t===e.t)sound(white[note.i].m)
+   }
+  })
+ })
+}
+$('sheet').onclick=()=>{
+ toggle('sheet')
+ const show=enabled('sheet')
+ $('roll').hidden=show
+ $('score').hidden=!show
+ if(show)engrave()
+ draw()
 }
 function draw(){
  $('seek').value=pos
  $('bar').textContent='Bar '+Math.min(4,1+Math.floor(pos/8))+' / 4'
  white.forEach(({k})=>k.classList.remove('on','left'))
  lines.forEach((b,i)=>b.style.bottom=(i*2-pos)*10+'%')
- for(let {t,d,i,b,left} of events){
+ for(let {t,d,i,b,left,glyph} of events){
+ glyph?.classList.toggle("sounding",t<=pos&&pos<t+d)
  b.style.bottom=(t-pos)*10+'%'
  if(t<=pos&&pos<t+d)white[i].k.classList.add(left?'left':'on')
  }}
@@ -123,7 +191,7 @@ function move(p){
  if(ready&&enabled('track'))audio.currentTime=start()+pos*beat/2
  last=performance.now();draw()
 }
-function pause(){playing=false;audio.pause();$('play').textContent='▶ Play'}
+function pause(){playing=false;quietPiano();audio.pause();$('play').textContent='▶ Play'}
 function play(){
  unlock();if(pos>=31.99)move(0)
  playing=true;last=performance.now();$('play').textContent='Ⅱ Pause'
@@ -153,7 +221,8 @@ $('reset').onclick=()=>{pause();move(0)}
 $('seek').oninput=e=>{pause();move(+e.target.value)}
 $('speed').onchange=e=>audio.playbackRate=+e.target.value
 $('section').onchange=$('reset').onclick
-for(let id of ['guide','loop'])$(id).onclick=()=>toggle(id)
+$('loop').onclick=()=>toggle('loop')
+$('guide').onclick=()=>{toggle('guide');if(!enabled('guide'))quietPiano()}
 $('track').onclick=()=>{
  if(!ready)return $('file').click()
  let resume=playing;pause();toggle('track');if(resume)play()

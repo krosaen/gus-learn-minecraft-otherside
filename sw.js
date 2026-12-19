@@ -1,6 +1,6 @@
 const prefix = 'gus-otherside-shell-'
-const cacheName = prefix + '1'
-const assets = ['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png']
+const cacheName = prefix + '2'
+const assets = ['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./vendor/abcjs-basic-min.js']
 const urls = assets.map(path => new URL(path,self.registration.scope).href)
 
 self.addEventListener('install', event => event.waitUntil((async () => {
