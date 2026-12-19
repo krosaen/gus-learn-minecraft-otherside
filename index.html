@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="theme-color" content="#101220">
+<title>Otherside · Gus’s Piano Room</title>
+<style>
+aside{font-size:14px;color:#cbcbe2;line-height:1.6}
+#offline{color:var(--mint)}
+#forget{margin:6px 0;font-size:13px}
+*{box-sizing:border-box}body{background:#101220;color:#f5f3ff;font:16px system-ui;margin:0;--mint:#7cf3cc;--gold:#ffbd76}main{max-width:1060px;padding:16px;margin:auto}
+header{position:relative;isolation:isolate;border-radius:17px;overflow:hidden;padding:23px 28px;background:#413963}
+canvas,header:after{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}header:after{content:"";background:linear-gradient(90deg,#171831ed,transparent 77%)}
+h1{font:bold clamp(34px,5vw,55px) monospace;margin:7px 0;letter-spacing:-2px}small{font:bold 12px monospace;letter-spacing:2px;color:var(--mint)}
+nav,.row,footer{display:flex;align-items:center;gap:9px;margin:13px 0;flex-wrap:wrap}
+button,select,label{background:#24283e;color:inherit;border:1px solid #393e57;border-radius:11px;min-height:44px;font:600 15px system-ui;padding:9px 14px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}nav button{flex:1;padding:12px 4px} [aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#193638}
+#play{background:var(--mint);color:#122628;width:110px}#bar{margin-left:auto;font:14px monospace}
+#stage{border:1px solid #40425a;border-radius:14px;overflow:hidden;background:#191c30}
+#roll,#keys{position:relative;overflow:hidden}#roll{height:clamp(200px,30vh,340px);background:repeating-linear-gradient(90deg,#ffffff09 0 1px,transparent 1px calc(100% / 16));border-bottom:3px solid var(--mint)}
+#keys{height:clamp(103px,17vh,175px);touch-action:none}
+.key,.note{position:absolute;text-align:center;display:grid;place-items:end center;color:#313248;font-weight:750}
+.key{height:100%;background:#fffdf7;border:1px solid #16182a;border-radius:0 0 6px 6px;padding:0 0 12px;box-shadow:inset 0 -6px #cecada;font-size:clamp(12px,2vw,19px)}
+.black{height:59%;background:#181928;z-index:2;box-shadow:inset 0 -6px #35384d}
+.key.on,.note{background:var(--mint)}.key.left,.left{background:var(--gold)}.key.hit{background:#c4adff}
+.note{border-radius:6px;place-items:center;font-size:14px;box-shadow:inset 0 -3px #0002}
+.line{position:absolute;width:100%;border-top:1px solid #ffffff20;color:#a9afcb;font:12px monospace;padding:3px}
+#tip{color:#d4d6ec;margin:10px 2px;font-size:15px}input{accent-color:var(--mint);width:100%;margin:0;height:22px}footer{color:#d4d6ec}label{margin-left:auto}#file{display:none}
+@media(max-width:650px){main{padding:8px}header{padding:14px}button,select,label{padding:6px;font-size:13px}#play{width:76px}#bar{font-size:12px}nav,.row,footer{gap:5px;margin:8px 0}.note{font-size:12px}small{font-size:10px}}
+</style>
+<main>
+<header><canvas width="360" height="60"></canvas><small>♫ GUS’S PIANO ROOM</small><h1>Otherside</h1>Minecraft · Lena Raine</header>
+<nav><button>1 · Melody</button><button>2 · Add roots</button><button>3 · Moving bass</button></nav>
+<div class="row"><button id="play">▶ Play</button><button id="reset" aria-label="Restart">↺</button><button id="step">Step ›</button><button id="loop" aria-pressed="true">Loop</button>
+<select id="speed" aria-label="Playback speed"><option value=".5">50%</option><option selected value=".75">75%</option><option value="1">100%</option></select><span id="bar"></span></div>
+<div id="stage"><div id="roll"></div><div id="keys"></div></div>
+<input type="range" id="seek" aria-label="Lesson position" min="0" max="31.99" step=".01" value="0">
+<div id="tip"></div>
+<footer><button id="guide" aria-pressed="true">Piano guide</button><button id="track" aria-pressed="false">Original track</button>
+<select id="section" aria-label="Practice section"><option value="0">Hook · 0:21</option><option value="1">Repeat · 0:32</option><option value="2">Repeat · 0:42</option><option value="3">Repeat · 0:52</option></select>
+<label>Load audio<input type="file" id="file" accept="audio/*,.m4a"></label></footer>
+<aside>
+<div id="offline" role="status">Preparing offline practice…</div>
+<div id="status" role="status">Checking for saved audio…</div>
+<button hidden id="forget">Remove saved audio</button>
+<details><summary>Set up on iPad</summary>In Safari, tap Share → Add to Home Screen. Open Piano Room from that icon while online. Tap Load audio and choose Otherside from Files. Wait for both the app and audio to be saved before going offline. Keep the original in Files in case the iPad clears storage.</details>
+</aside>
+<audio preload="metadata"></audio>
+</main>
+<script>
+const $=id=>document.getElementById(id),ctx=document.querySelector('canvas').getContext('2d')
+function rect(c,x,y,w,h){ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h)}
+let seed=42
+function rnd(){return (seed=seed*16807%2147483647)/2147483647}
+;['#484289','#6556a8','#9568b2','#d77ba4','#ff9e87','#ffce91'].forEach((c,i)=>rect(c,0,i*7,360,8))
+for(let i=0;i<65;i++)rect('#ffedda',rnd()*360,rnd()*24,1,1)
+for(let y=-10;y<=10;y++){let w=Math.round(Math.sqrt(105-y*y));rect('#fff2bc',264-w,25+y,w*2,1)}
+for(let j=0;j<3;j++)for(let x=0;x<360;x+=2){
+ let y=27+j*7+6*Math.sin(x*.06+j)+3*Math.cos(x*.14)+rnd()*2+14*Math.exp(-((x-264)**2)/800)
+ rect(['#965a90','#593e78','#312f59'][j],x,y,2,50)}
+rect('#655396',0,44,360,17)
+for(let i=0;i<220;i++)rect(i<130?'#9071ac':'#ffbd95',i<130?rnd()*360:260+(rnd()-.5)*46,44+rnd()*16,1+Math.floor(rnd()*9),1)
+for(let x=0;x<360;x+=3){let y=43+19*Math.cos((x-264)*.032)+rnd()*4
+rect('#191d39',x,y,4,60)
+if(rnd()<.42){let h=5+rnd()*16;for(let i=0;i<h;i++){let w=Math.floor(i/5);rect('#191d39',x-w,y-h+i,1+w*2,2)}}}
+const audio=document.querySelector('audio'),levels=[...document.querySelectorAll('nav button')],beat=60/92
+let ac,level=0,pos=0,playing=false,last=0,events=[],lines=[],next=0,ready=false,url
+const enabled=id=>$(id).ariaPressed==='true',toggle=id=>$(id).ariaPressed=String(!enabled(id))
+function unlock(){ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}
+function sound(m){
+ let t=ac.currentTime
+ for(let h of [1,2,3]){
+ let o=ac.createOscillator(),g=ac.createGain()
+ o.frequency.value=440*2**((m-69)/12)*h
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15/h**2,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+1.45/h)
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+1.5)}
+}
+const white=[],names='CDEFGAB'
+function box(parent,cls,x,w,label){
+ let b=document.createElement('div');b.className=cls;b.style.left=x*100/16+'%';b.style.width=w*100/16+'%';b.textContent=label;$(parent).append(b);return b
+}
+for(let i=0;i<16;i++){
+ let j=(i+3)%7,m=41+Math.floor((i+3)/7)*12+[0,2,4,5,7,9,11][j]-5
+ function key(m,black){
+ let k=box('keys','key'+(black?' black':''),black?i+.68:i,black?.64:1,black?'':names[j]+(m%12===0?m/12-1:''))
+ k.onpointerdown=e=>{e.preventDefault();unlock();sound(m);k.classList.add('hit');setTimeout(()=>k.classList.remove('hit'),240)}
+ return k}
+ white.push({m,k:key(m,false),name:names[j]});if(j!==2&&j!==6&&i<15)key(m+1,true)
+}
+function lesson(l){
+ pause();level=l;levels.forEach((b,i)=>b.ariaPressed=String(i===l))
+ $('roll').replaceChildren();events=[];lines=[]
+ for(let i=0;i<22;i++)lines.push(box('roll','line',0,16,i%4||i>15?'':1+i/4))
+ function add(t,i,d,left=false){
+ let b=box('roll','note'+(left?' left':''),i+.06,.88,white[i].name)
+ b.style.height=d*100/10+'%'
+ events.push({t,i,d,left,b})}
+ for(let n=0;n<8;n++){
+ let t=n*4
+ add(t+1,11,.85);add(t+1.5,12,.85);add(t+2,13,1.7);add(t+3,12,1.5)
+ if(l===2)add(t+.5,8,.85)
+ if(l&&n%2===0){
+ let root=[4,2,0,1][n/2]
+ if(l===1)add(t,root,6,true)
+ else [0,4,2,4].forEach((k,j)=>add(t+j*2,root+k,3,true))
+ }}
+ events.sort((a,b)=>a.t-b.t)
+ $('tip').textContent=['Right hand · Find middle C (C4). Play C–D–E–D with fingers 1–2–3–2 as the notes reach the line.','Right hand in mint · Hold each gold bass note for three beats. Play C, A, F, then G.','Add the low G pickup with your right thumb. Play root, fifth, third, fifth with your left hand.'][l]
+ move(0)
+}
+function draw(){
+ $('seek').value=pos
+ $('bar').textContent='Bar '+Math.min(4,1+Math.floor(pos/8))+' / 4'
+ white.forEach(({k})=>k.classList.remove('on','left'))
+ lines.forEach((b,i)=>b.style.bottom=(i*2-pos)*10+'%')
+ for(let {t,d,i,b,left} of events){
+ b.style.bottom=(t-pos)*10+'%'
+ if(t<=pos&&pos<t+d)white[i].k.classList.add(left?'left':'on')
+ }}
+function start(){return 21.11+Number($('section').value)*16*beat}
+function move(p){
+ pos=p;next=events.findIndex(e=>e.t>=p-.001);if(next<0)next=events.length
+ if(ready&&enabled('track'))audio.currentTime=start()+pos*beat/2
+ last=performance.now();draw()
+}
+function pause(){playing=false;audio.pause();$('play').textContent='▶ Play'}
+function play(){
+ unlock();if(pos>=31.99)move(0)
+ playing=true;last=performance.now();$('play').textContent='Ⅱ Pause'
+ if(enabled('track')){
+ audio.currentTime=start()+pos*beat/2;audio.playbackRate=+$('speed').value
+ audio.play().catch(e=>{if(e.name!=='AbortError'){pause();$('status').textContent='Load the original audio file to play along.'}})
+ }}
+function tick(now){
+ if(playing){
+ if(enabled('track'))pos=Math.max(0,(audio.currentTime-start())*2/beat)
+ else pos+=Math.max(0,now-last)/1000*2/beat*Number($('speed').value)
+ last=now
+ if(pos>=32){if(enabled('loop'))move(0);else{pause();move(0)}}
+ while(playing&&next<events.length&&events[next].t<=pos){
+ let e=events[next++];if(enabled('guide')&&pos-e.t<.3)sound(white[e.i].m)}
+ draw()}
+ requestAnimationFrame(tick)
+}
+levels.forEach((b,i)=>b.onclick=()=>lesson(i))
+$('play').onclick=()=>playing?pause():play()
+$('step').onclick=()=>{
+ unlock();pause();let t=events.find(e=>e.t>pos+.01)?.t??events[0].t
+ if(pos===0&&next===0)t=events[0].t
+ move(t);while(events[next]?.t===t)sound(white[events[next++].i].m)
+}
+$('reset').onclick=()=>{pause();move(0)}
+$('seek').oninput=e=>{pause();move(+e.target.value)}
+$('speed').onchange=e=>audio.playbackRate=+e.target.value
+$('section').onchange=$('reset').onclick
+for(let id of ['guide','loop'])$(id).onclick=()=>toggle(id)
+$('track').onclick=()=>{
+ if(!ready)return $('file').click()
+ let resume=playing;pause();toggle('track');if(resume)play()
+}
+// Only the selected recording goes into IndexedDB. No file data is sent to the server.
+async function library(action, value){
+ const db=await new Promise((resolve,reject)=>{
+  const request=indexedDB.open('gus-otherside',1)
+  request.onupgradeneeded=()=>request.result.createObjectStore('audio')
+  request.onsuccess=()=>resolve(request.result)
+  request.onerror=()=>reject(request.error)
+ })
+ try{
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('audio',action==='get'?'readonly':'readwrite')
+   const store=tx.objectStore('audio')
+   const request=action==='put'?store.put(value,'song'):store[action]('song')
+   tx.oncomplete=()=>resolve(request.result)
+   tx.onabort=()=>reject(tx.error)
+  })
+ }finally{db.close()}
+}
+const promptSong='Tap Load audio to choose Otherside from Files. The piano guide works on its own.'
+function message(text){$('status').textContent=text}
+function busy(state){for(const id of ['file','track','forget'])$(id).disabled=state}
+function attach(song){
+ pause()
+ if(url)URL.revokeObjectURL(url)
+ audio.src=url=URL.createObjectURL(new Blob([song.data],{type:song.type}))
+ audio.load()
+}
+audio.onloadedmetadata=()=>{
+ ready=audio.duration>63
+ $('track').ariaPressed=String(ready)
+ if(!ready)message('Choose the full-length recording of Otherside.')
+}
+audio.onerror=()=>{pause();ready=false;$('track').ariaPressed='false';message('Could not play the saved recording. Choose it again from Files.')}
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ e.target.value=''
+ pause();busy(true);message('Checking recording…')
+ let testURL
+ try{
+  navigator.storage?.persist?.().catch(()=>{})
+  const song={data:await f.arrayBuffer(),type:f.type||'audio/mp4'}
+  const probe=new Audio()
+  testURL=URL.createObjectURL(new Blob([song.data],{type:song.type}))
+  await new Promise((resolve,reject)=>{
+   probe.onloadedmetadata=()=>probe.duration>63?resolve():reject()
+   probe.onerror=reject
+   probe.src=testURL
+   probe.load()
+  })
+  attach(song)
+  try{
+   await library('put',song)
+   $('forget').hidden=false
+   message('Song saved on this device. Ready for offline playback.')
+  }catch{message('Playing for this session only. Could not save the song on this device.')}
+ }catch{message('Choose a playable, full-length Otherside audio file.')}
+ finally{if(testURL)URL.revokeObjectURL(testURL);busy(false)}
+}
+$('forget').onclick=async()=>{
+ busy(true)
+ try{
+  await library('delete')
+  pause();ready=false;$('track').ariaPressed='false'
+  audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url);url=null
+  $('forget').hidden=true;message(promptSong)
+ }catch{message('Could not remove the saved song.')}
+ finally{busy(false)}
+}
+async function restore(){
+ busy(true)
+ try{
+  const song=await library('get')
+  if(song){attach(song);$('forget').hidden=false;message('Song saved on this device.')}
+  else message(promptSong)
+ }catch{message('Local storage unavailable. Load audio for this session.')}
+ finally{busy(false)}
+}
+async function offline(){
+ try{
+  await navigator.serviceWorker.register('./sw.js')
+  await Promise.race([navigator.serviceWorker.ready,new Promise((_,fail)=>setTimeout(fail,20000))])
+  $('offline').textContent='✓ App ready offline'
+ }catch{$('offline').textContent='Offline setup unavailable. Open the site online and reload.'}
+}
+if(window.navigator){restore();offline()}
+lesson(0);requestAnimationFrame(tick)
+</script></html>
