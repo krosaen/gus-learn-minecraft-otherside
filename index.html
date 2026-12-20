@@ -18,7 +18,8 @@ button:active{transform:translateY(1px)}nav button{flex:1;padding:12px 4px} [ari
 #play{background:var(--mint);color:#122628;width:110px}#bar{margin-left:auto;font:14px monospace}
 #stage{border:1px solid #40425a;border-radius:14px;overflow:hidden;background:#191c30}
 #roll,#keys{position:relative;overflow:hidden}#roll{height:clamp(200px,30vh,340px);background:repeating-linear-gradient(90deg,#ffffff09 0 1px,transparent 1px calc(100% / 16));border-bottom:3px solid var(--mint)}
-#keys{height:clamp(103px,17vh,175px);touch-action:none}
+#keys,.key{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#keys{height:clamp(103px,17vh,175px)}
 .key,.note{position:absolute;text-align:center;display:grid;place-items:end center;color:#313248;font-weight:750}
 .key{height:100%;background:#fffdf7;border:1px solid #16182a;border-radius:0 0 6px 6px;padding:0 0 12px;box-shadow:inset 0 -6px #cecada;font-size:clamp(12px,2vw,19px)}
 .black{height:59%;background:#181928;z-index:2;box-shadow:inset 0 -6px #35384d}
@@ -90,6 +91,16 @@ function sound(m){
  o.frequency.value=440*2**((m-69)/12)*h
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15/h**2,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+1.45/h)
  o.connect(g).connect(pianoBus);o.start(t);o.stop(t+1.5)}
+}
+// iPadOS can identify as a Mac. Keep Safari zoom available outside the keys.
+const device=window.navigator
+if(device && (/iPhone|iPad|iPod/.test(device.userAgent) ||
+   (device.platform==='MacIntel' && device.maxTouchPoints>1))){
+ const blockZoom=event=>{if(event.cancelable)event.preventDefault()}
+ // Notes play on pointerdown, independently of Safari's synthetic tap.
+ for(const type of ['touchstart','touchend','gesturestart','gesturechange','dblclick']){
+  $('keys').addEventListener(type,blockZoom,{passive:false})
+ }
 }
 const white=[],names='CDEFGAB'
 function box(parent,cls,x,w,label){
