@@ -30,7 +30,11 @@ button:active{transform:translateY(1px)}nav button{flex:1;padding:12px 4px} [ari
 @media(max-width:650px){main{padding:8px}header{padding:14px}button,select,label{padding:6px;font-size:13px}#play{width:76px}#bar{font-size:12px}nav,.row,footer{gap:5px;margin:8px 0}.note{font-size:12px}small{font-size:10px}}
 #stage > [hidden]{display:none !important}
 #score{background:#fffaf0;color:#22283c;padding:6px;overflow:auto}
-#score svg{min-width:630px}
+#score svg{display:block;width:100%;height:auto}
+@media(orientation:landscape) and (max-height:850px){
+ header{padding:10px 24px}h1{font-size:32px;margin:2px 0}
+ nav,.row,footer{margin:8px 0}
+}
 #score .abcjs-note{cursor:pointer}
 #score .sounding{fill:#007c69;color:#007c69;filter:drop-shadow(0 0 4px #4deacb)}
 #score .sounding.abcjs-v1{fill:#ad4900;color:#ad4900;filter:drop-shadow(0 0 4px #ffbd76)}
@@ -142,11 +146,15 @@ function engrave(){
  let abc='X:1\nM:4/4\nL:1/16\n'+(level?'%%score { RH LH }\n':'')+'V:RH clef=treble\n'
  if(level)abc+='V:LH clef=bass\n'
  abc+='K:C\n'
+ const portrait=window.innerHeight>=window.innerWidth
+ const split=portrait||level===0
+ const staffwidth=portrait?(level?625:475):(level?775:750)
  const parts=[events.filter(e=>!e.left)]
  if(level)parts.push(events.filter(e=>e.left))
  parts.forEach((part,v)=>{
   abc+=v?'[V:LH] ':'[V:RH] '
   for(let bar=0;bar<4;bar++){
+   if(split&&bar===2)abc+=v?'\n[V:LH] ':'\n[V:RH] '
    let at=bar*8
    for(const e of part.filter(e=>Math.floor(e.t/8)===bar)){
     if(e.t>at)abc+='z'+(e.t-at)*2
@@ -159,8 +167,16 @@ function engrave(){
    abc+=bar===3?' |]\n':' | '
   }
  })
- ABCJS.renderAbc('score',abc,{responsive:'resize',staffwidth:960,add_classes:true,
+ ABCJS.renderAbc('score',abc,{responsive:'resize',staffwidth,add_classes:true,
+
   paddingtop:12,paddingbottom:12,paddingleft:12,paddingright:12})
+ // Let the SVG viewBox set its height instead of the renderer's padding spacer.
+ const score=$('score')
+ score.removeAttribute('style')
+ const svg=score.querySelector('svg')
+ svg.removeAttribute('style')
+ svg.removeAttribute('height')
+ svg.removeAttribute('width')
  parts.forEach((part,v)=>{
   $('score').querySelectorAll('.abcjs-note.abcjs-v'+v).forEach((node,i)=>{
    const e=part[i]
@@ -179,6 +195,9 @@ function engrave(){
   })
  })
 }
+window.addEventListener?.('resize',()=>{
+ if(enabled('sheet')){engrave();draw()}
+})
 $('sheet').onclick=()=>{
  toggle('sheet')
  const show=enabled('sheet')
