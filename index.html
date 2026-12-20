@@ -17,7 +17,7 @@ button,select,label{background:#24283e;color:inherit;border:1px solid #393e57;bo
 button:active{transform:translateY(1px)}nav button{flex:1;padding:12px 4px} [aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#193638}
 #play{background:var(--mint);color:#122628;width:110px}#bar{margin-left:auto;font:14px monospace}
 #stage{border:1px solid #40425a;border-radius:14px;overflow:hidden;background:#191c30}
-#roll,#keys{position:relative;overflow:hidden}#roll{height:clamp(200px,30vh,340px);background:repeating-linear-gradient(90deg,#ffffff09 0 1px,transparent 1px calc(100% / 16));border-bottom:3px solid var(--mint)}
+#roll,#keys{position:relative;overflow:hidden}#roll{height:clamp(200px,30vh,340px);background:repeating-linear-gradient(90deg,#ffffff09 0 1px,transparent 1px calc(100% / 17));border-bottom:3px solid var(--mint)}
 #keys,.key{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #keys{height:clamp(103px,17vh,175px)}
 .key,.note{position:absolute;text-align:center;display:grid;place-items:end center;color:#313248;font-weight:750}
@@ -41,6 +41,7 @@ button:active{transform:translateY(1px)}nav button{flex:1;padding:12px 4px} [ari
 </style>
 <main>
 <header><canvas width="360" height="60"></canvas><small>♫ GUS’S PIANO ROOM</small><h1>Otherside</h1>Minecraft · Lena Raine</header>
+<div class="row"><select id="section" aria-label="Practice section"><option value="0">Hook · 0:21</option><option value="1">Synth bounce · 1:55</option><option value="2">Nightfall · 2:47</option></select><span id="mood"></span></div>
 <nav><button>1 · Melody</button><button>2 · Add roots</button><button>3 · Moving bass</button></nav>
 <div class="row"><button id="play">▶ Play</button><button id="reset" aria-label="Restart">↺</button><button id="step">Step ›</button><button id="loop" aria-pressed="true">Loop</button>
 <select id="speed" aria-label="Playback speed"><option value=".5">50%</option><option selected value=".75">75%</option><option value="1">100%</option></select><button id="sheet" aria-pressed="false">Sheet music</button><span id="bar"></span></div>
@@ -48,7 +49,7 @@ button:active{transform:translateY(1px)}nav button{flex:1;padding:12px 4px} [ari
 <input type="range" id="seek" aria-label="Lesson position" min="0" max="31.99" step=".01" value="0">
 <div id="tip"></div>
 <footer><button id="guide" aria-pressed="true">Piano guide</button><button id="track" aria-pressed="false">Original track</button>
-<select id="section" aria-label="Practice section"><option value="0">Hook · 0:21</option><option value="1">Repeat · 0:32</option><option value="2">Repeat · 0:42</option><option value="3">Repeat · 0:52</option></select>
+
 <label>Load audio<input type="file" id="file" accept="audio/*,.m4a"></label></footer>
 <aside>
 <div id="offline" role="status">Preparing offline practice…</div>
@@ -109,35 +110,60 @@ if(device && (/iPhone|iPad|iPod/.test(device.userAgent) ||
 }
 const white=[],names='CDEFGAB'
 function box(parent,cls,x,w,label){
- let b=document.createElement('div');b.className=cls;b.style.left=x*100/16+'%';b.style.width=w*100/16+'%';b.textContent=label;$(parent).append(b);return b
+ let b=document.createElement('div');b.className=cls;b.style.left=x*100/17+'%';b.style.width=w*100/17+'%';b.textContent=label;$(parent).append(b);return b
 }
-for(let i=0;i<16;i++){
+for(let i=-1;i<16;i++){
  let j=(i+3)%7,m=41+Math.floor((i+3)/7)*12+[0,2,4,5,7,9,11][j]-5
  function key(m,black){
- let k=box('keys','key'+(black?' black':''),black?i+.68:i,black?.64:1,black?'':names[j]+(m%12===0?m/12-1:''))
+ let k=box('keys','key'+(black?' black':''),black?i+1.68:i+1,black?.64:1,black?'':names[j]+(m%12===0?m/12-1:''))
  k.onpointerdown=e=>{e.preventDefault();unlock();sound(m);k.classList.add('hit');setTimeout(()=>k.classList.remove('hit'),240)}
  return k}
- white.push({m,k:key(m,false),name:names[j]});if(j!==2&&j!==6&&i<15)key(m+1,true)
+ white[i]={m,k:key(m,false),name:names[j]}
+ if(j!==2&&j!==6&&i<15){
+  const k=key(m+1,true)
+  if(i===8)white[8.5]={m:m+1,k,name:'G♯',abc:'^G'}
+ }
 }
 function lesson(l){
  pause();level=l;levels.forEach((b,i)=>b.ariaPressed=String(i===l))
  $('roll').replaceChildren();events=[];lines=[]
- for(let i=0;i<22;i++)lines.push(box('roll','line',0,16,i%4||i>15?'':1+i/4))
+ for(let i=0;i<22;i++)lines.push(box('roll','line',0,17,i%4||i>15?'':1+i/4))
  function add(t,i,d,left=false){
- let b=box('roll','note'+(left?' left':''),i+.06,.88,white[i].name)
+ let b=box('roll','note'+(left?' left':''),i+1.06,.88,white[i].name)
  b.style.height='max(14px, '+(d*10-1)+'%)'
  events.push({t,i,d,left,b})}
- for(let n=0;n<8;n++){
- let t=n*4
- add(t+1,11,.5);add(t+1.5,12,.5);add(t+2,13,1);add(t+3,12,1)
- if(l===2)add(t+.5,8,.5)
- if(l&&n%2===0){
- let root=[4,2,0,1][n/2]
- if(l===1)add(t,root,6,true)
- else [0,4,2,4].forEach((k,j)=>add(t+j*2,root+k,2,true))
- }}
+ const section=Number($('section').value||0)
+ $('mood').textContent=['Bright · C – Am – F – G','Bouncy · Am – F – G – E','Dark · Am – F – G – E'][section]
+ // Each phrase is four bars. Times and durations are in eighth notes.
+ for(let bar=0;bar<4;bar++){
+  const t=bar*8
+  const root=(section?[2,0,1,-1]:[4,2,0,1])[bar]
+  if(section===2){
+   const [a,b,c]=[[9,13,11],[9,11,14],[8,12,10],[8.5,10,8.5]][bar]
+   add(t,a,4);add(t+4,b,2);add(t+6,c,2)
+  }else for(const offset of [t,t+4]){
+   if(section===0){
+    add(offset+1,11,.5);add(offset+1.5,12,.5);add(offset+2,13,1);add(offset+3,12,1)
+    if(l===2)add(offset+.5,8,.5)
+   }else{
+    const [a,b,c,d]=[[9,11,12,13],[9,11,12,13],[8,10,11,12],[10,12,13,14]][bar]
+    add(offset,a,1);add(offset+1,b,.5);add(offset+1.5,c,.5);add(offset+2,d,1)
+   }
+  }
+  if(l===1)add(t,root,section===2?8:6,true)
+  if(l===2){
+   if(section===2){
+    add(t,root,3,true);add(t+3,root+4,1,true);add(t+4,root,4,true)
+   }else{
+    const pattern=section?[0,4,0,4]:[0,4,2,4]
+    pattern.forEach((k,j)=>add(t+j*2,root+k,2,true))
+   }
+  }
+ }
  events.sort((a,b)=>a.t-b.t)
  $('tip').textContent=['Right hand · Find middle C (C4). Play C–D–E–D with fingers 1–2–3–2 as the notes reach the line.','Right hand in mint · Hold each gold bass note for three beats. Play C, A, F, then G.','Add the low G pickup with your right thumb. Play root, fifth, third, fifth with your left hand.'][l]
+ if(section===1)$('tip').textContent=['Play A–C–D–E twice. Leave a little silence after each climb.','Keep the bounce in your right hand. Hold A, F, G, then E for three beats each.','Alternate root and fifth on each beat. Try your own short answers in the gaps.'][l]
+ if(section===2)$('tip').textContent='Let the first note of each bar ring for two beats. G♯ is the black key just above G.'+['',' Hold each bass root for the whole bar.',' Slip in the fifth just before beat three.'][l]
  if(enabled('sheet'))engrave()
  move(0)
 }
@@ -160,7 +186,7 @@ function engrave(){
     if(e.t>at)abc+='z'+(e.t-at)*2
     if(e.t%2===0)abc+=' '
     const octave=Math.floor(white[e.i].m/12)-1
-    abc+=white[e.i].name+','.repeat(4-octave)+(e.d===.5?'':e.d*2)
+    abc+=(white[e.i].abc||white[e.i].name)+','.repeat(4-octave)+(e.d===.5?'':e.d*2)
     at=e.t+e.d
    }
    if(at<(bar+1)*8)abc+=' z'+((bar+1)*8-at)*2
@@ -209,14 +235,14 @@ $('sheet').onclick=()=>{
 function draw(){
  $('seek').value=pos
  $('bar').textContent='Bar '+Math.min(4,1+Math.floor(pos/8))+' / 4'
- white.forEach(({k})=>k.classList.remove('on','left'))
+ Object.values(white).forEach(({k})=>k.classList.remove('on','left'))
  lines.forEach((b,i)=>b.style.bottom=(i*2-pos)*10+'%')
  for(let {t,d,i,b,left,glyph} of events){
  glyph?.classList.toggle("sounding",t<=pos&&pos<t+d)
  b.style.bottom=(t-pos)*10+'%'
  if(t<=pos&&pos<t+d)white[i].k.classList.add(left?'left':'on')
  }}
-function start(){return 21.11+Number($('section').value)*16*beat}
+function start(){return 21.11+[0,36,56][Number($('section').value||0)]*4*beat}
 function move(p){
  pos=p;next=events.findIndex(e=>e.t>=p-.001);if(next<0)next=events.length
  if(ready&&enabled('track'))audio.currentTime=start()+pos*beat/2
@@ -251,7 +277,7 @@ $('step').onclick=()=>{
 $('reset').onclick=()=>{pause();move(0)}
 $('seek').oninput=e=>{pause();move(+e.target.value)}
 $('speed').onchange=e=>audio.playbackRate=+e.target.value
-$('section').onchange=$('reset').onclick
+$('section').onchange=()=>lesson(level)
 $('loop').onclick=()=>toggle('loop')
 $('guide').onclick=()=>{toggle('guide');if(!enabled('guide'))quietPiano()}
 $('track').onclick=()=>{
@@ -286,7 +312,7 @@ function attach(song){
  audio.load()
 }
 audio.onloadedmetadata=()=>{
- ready=audio.duration>63
+ ready=audio.duration>=21.11+240*beat
  $('track').ariaPressed=String(ready)
  if(!ready)message('Choose the full-length recording of Otherside.')
 }
@@ -302,7 +328,7 @@ $('file').onchange=async e=>{
   const probe=new Audio()
   testURL=URL.createObjectURL(new Blob([song.data],{type:song.type}))
   await new Promise((resolve,reject)=>{
-   probe.onloadedmetadata=()=>probe.duration>63?resolve():reject()
+   probe.onloadedmetadata=()=>probe.duration>=21.11+240*beat?resolve():reject()
    probe.onerror=reject
    probe.src=testURL
    probe.load()
